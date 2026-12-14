@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skill Matcher: find internships that fit your skills</title>
+<meta name="description" content="Enter your skills and see which internships match you best, and what to learn next.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #eef2f7;
+    --card: #ffffff;
+    --ink: #14213d;
+    --muted: #55627a;
+    --line: #d3dbe8;
+    --accent: #2f5bea;
+    --match: #17805a;
+    --match-bg: #dff3ea;
+    --gap-color: #9a5b0f;
+    --radius: 16px;
+    --heading: "Sora", "Segoe UI", system-ui, sans-serif;
+    --body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 18px;
+    line-height: 1.55;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  button { font: inherit; cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  /* ---------- top navigation ---------- */
+  .topbar {
+    position: sticky; top: 0; z-index: 5;
+    background: rgba(238, 242, 247, 0.92);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar-inner {
+    max-width: 1120px; margin: 0 auto; padding: 12px 24px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  }
+  .brand { font-family: var(--heading); font-weight: 700; font-size: 1.1rem; }
+  .tabs { display: flex; gap: 6px; }
+  .tab {
+    background: none; border: 1px solid transparent; color: var(--muted);
+    padding: 8px 16px; border-radius: 999px; font-weight: 600;
+  }
+  .tab:hover { color: var(--ink); }
+  .tab[aria-selected="true"] { background: var(--ink); color: #fff; }
+
+  /* ---------- slides ---------- */
+  .slide {
+    display: none;
+    flex: 1;
+    max-width: 1120px; width: 100%;
+    margin: 0 auto; padding: 56px 24px 40px;
+  }
+  .slide.active { display: block; }
+  h1 {
+    font-family: var(--heading);
+    font-size: clamp(2.4rem, 6vw, 4.4rem);
+    line-height: 1.05; margin: 0 0 20px; max-width: 14ch;
+  }
+  h2 {
+    font-family: var(--heading);
+    font-size: clamp(1.8rem, 4vw, 2.8rem);
+    line-height: 1.1; margin: 0 0 12px;
+  }
+  .lead { font-size: 1.25rem; color: var(--muted); max-width: 46ch; margin: 0 0 28px; }
+  .primary {
+    background: var(--accent); color: #fff; border: 0;
+    border-radius: 12px; padding: 14px 26px; font-weight: 600; font-size: 1.05rem;
+  }
+  .primary:hover { background: #2349c4; }
+
+  /* slide 1 */
+  .hero { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 48px; align-items: center; min-height: 60vh; }
+  @media (max-width: 860px) { .hero { grid-template-columns: 1fr; min-height: 0; } }
+  .demo-label { color: var(--muted); font-size: 0.95rem; margin: 0 0 10px; }
+
+  /* shared card pieces */
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 22px;
+  }
+  label, .field-title { font-family: var(--heading); font-weight: 700; font-size: 0.95rem; display: block; margin-bottom: 8px; }
+  .hint { color: var(--muted); font-size: 0.92rem; margin: 6px 0 0; }
+  .input-row { display: flex; gap: 8px; }
+  input[type="text"] {
+    flex: 1; min-width: 0; font: inherit; color: inherit;
+    padding: 11px 13px; border: 1px solid var(--line); border-radius: 10px; background: #fff;
+  }
+  .add-btn { background: var(--accent); color: #fff; border: 0; border-radius: 10px; padding: 11px 18px; font-weight: 600; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 11px; border-radius: 999px;
+    font-size: 0.92rem; border: 1px solid var(--line); background: #fff; color: var(--ink);
+  }
+  .chip.mine { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .chip.mine button { background: none; border: 0; color: inherit; padding: 0; line-height: 1; font-size: 1.1rem; }
+  .chip.matched { background: var(--match-bg); border-color: #a9dcc6; color: var(--match); font-weight: 600; }
+  .chip.missing { border-style: dashed; border-color: #d6a85f; color: var(--gap-color); background: #fff9ef; }
+  button.chip:hover { border-color: var(--accent); }
+
+  .card {
+    display: grid; grid-template-columns: 72px 1fr; gap: 16px;
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 20px;
+  }
+  .ring {
+    --pct: 0;
+    width: 72px; height: 72px; border-radius: 50%;
+    background: conic-gradient(var(--match) calc(var(--pct) * 1%), var(--line) 0);
+    display: grid; place-items: center;
+  }
+  .ring span {
+    width: 56px; height: 56px; border-radius: 50%; background: var(--card);
+    display: grid; place-items: center;
+    font-family: var(--heading); font-weight: 700; font-size: 1rem;
+  }
+  .card h3 { font-family: var(--heading); font-size: 1.08rem; margin: 0; }
+  .card .who { color: var(--muted); font-size: 0.95rem; margin: 2px 0 8px; }
+  .card .who span + span { margin-left: 12px; }
+  .card p { margin: 0 0 10px; max-width: 62ch; }
+  .card .chips { margin-top: 0; }
+  @media (max-width: 480px) { .card { grid-template-columns: 1fr; } }
+
+  /* profile form */
+  .profile { margin-top: 4px; max-width: 460px; }
+  .profile .field { margin-bottom: 14px; }
+  select {
+    width: 100%; font: inherit; color: inherit;
+    padding: 11px 13px; border: 1px solid var(--line); border-radius: 10px; background: #fff;
+  }
+  .profile input[type="text"] { width: 100%; }
+  .profile .primary { margin-top: 6px; }
+  .who-line { color: var(--muted); margin: 0; font-size: 1.1rem; }
+  .who-line strong { color: var(--ink); }
+
+  /* slide 2 */
+  .match-head { margin-bottom: 28px; }
+  .layout { display: grid; grid-template-columns: 340px 1fr; gap: 28px; align-items: start; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+  .sidebar { position: sticky; top: 76px; }
+  @media (max-width: 860px) { .sidebar { position: static; } }
+  .section { margin-top: 22px; }
+  .check { display: flex; gap: 8px; align-items: center; font-size: 0.97rem; font-family: var(--body); font-weight: 400; margin: 0; }
+  .results-head { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 12px; }
+  .results-head h3 { font-family: var(--heading); font-size: 1.2rem; margin: 0; }
+  .results-head span { color: var(--muted); }
+  .cards { display: grid; gap: 14px; padding: 0; margin: 0; list-style: none; }
+  .empty { color: var(--muted); }
+  .empty strong { color: var(--ink); font-family: var(--heading); }
+
+  /* thank-you footer */
+  .thanks {
+    max-width: 1120px; width: 100%; margin: 0 auto; padding: 24px 24px 48px;
+    border-top: 1px solid var(--line); text-align: center; color: var(--muted);
+  }
+  .thanks strong { display: block; font-family: var(--heading); font-size: 1.15rem; color: var(--ink); margin-bottom: 2px; }
+
+  /* bottom navigation */
+  .pager {
+    max-width: 1120px; width: 100%; margin: 0 auto; padding: 0 24px 40px;
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  }
+  .pager button {
+    background: var(--card); border: 1px solid var(--line); color: var(--ink);
+    border-radius: 12px; padding: 12px 20px; font-weight: 600;
+  }
+  .pager button:hover:not(:disabled) { border-color: var(--accent); }
+  .pager button:disabled { visibility: hidden; }
+  .dots { display: flex; gap: 8px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
+  .dot.on { background: var(--accent); }
+  @media (prefers-reduced-motion: no-preference) {
+    .slide.active { animation: appear 0.25s ease-out; }
+    @keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+  }
+</style>
+</head>
+<body>
+
+<nav class="topbar" aria-label="Slides">
+  <div class="topbar-inner">
+    <div class="brand">Skill Matcher</div>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-slide="0">Welcome</button>
+      <button class="tab" role="tab" data-slide="1">Find matches</button>
+    </div>
+  </div>
+</nav>
+
+<!-- ================= SLIDE 1: WELCOME ================= -->
+<section class="slide" id="slide-0" aria-label="Welcome">
+  <div class="hero">
+    <div>
+      <h1>Find internships that fit your skills</h1>
+      <p class="lead">Add what you already know. We rank internships by how well you match, and show the skills to learn to qualify for the rest.</p>
+      <form id="profile-form" class="profile panel" autocomplete="off">
+        <div class="field">
+          <label for="p-name">Your name</label>
+          <input type="text" id="p-name" required placeholder="For example: Priya">
+        </div>
+        <div class="field">
+          <label for="p-year">Year of study</label>
+          <select id="p-year" required>
+            <option value="" disabled selected>Choose your year</option>
+            <option>1st year</option>
+            <option>2nd year</option>
+            <option>3rd year</option>
+            <option>4th year</option>
+            <option>Postgraduate</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="p-course">Course</label>
+          <input type="text" id="p-course" required list="courses" placeholder="For example: B.Tech AI and ML">
+          <datalist id="courses">
+            <option value="B.Tech AI and ML"></option>
+            <option value="B.Tech Computer Science"></option>
+            <option value="B.Sc Data Science"></option>
+            <option value="B.Sc Computer Science"></option>
+            <option value="BCA"></option>
+            <option value="M.Tech"></option>
+            <option value="MCA"></option>
+          </datalist>
+        </div>
+        <button class="primary" type="submit">Start matching</button>
+        <p class="hint">Stays in your browser. Nothing is sent or saved anywhere.</p>
+      </form>
+    </div>
+    <div>
+      <p class="demo-label">Example: a student who knows Python and pandas</p>
+      <div class="card">
+        <div class="ring" style="--pct:60" role="img" aria-label="60 percent match"><span>60%</span></div>
+        <div>
+          <h3>Data Science Intern</h3>
+          <div class="who"><span>Harbor Health</span><span>Remote</span></div>
+          <ul class="chips">
+            <li class="chip matched">✓ python</li>
+            <li class="chip matched">✓ pandas</li>
+            <li class="chip matched">✓ statistics</li>
+            <li class="chip missing">learn: sql</li>
+            <li class="chip missing">learn: machine learning</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= SLIDE 2: MATCHER ================= -->
+<section class="slide" id="slide-1" aria-label="Find matches">
+  <div class="match-head">
+    <h2 id="match-title">Find your matches</h2>
+    <p class="who-line" id="who-line">Add your skills one by one, or separate several with commas.</p>
+  </div>
+
+  <div class="layout">
+    <aside class="sidebar panel">
+      <form id="skill-form" autocomplete="off">
+        <label for="skill-input">Your skills</label>
+        <div class="input-row">
+          <input type="text" id="skill-input" placeholder="For example: python">
+          <button class="add-btn" type="submit">Add skill</button>
+        </div>
+        <p class="hint">Short forms work too: "ml" counts as machine learning.</p>
+      </form>
+
+      <ul class="chips" id="my-skills" aria-label="Skills you added"></ul>
+
+      <div class="section">
+        <span class="field-title">Quick add</span>
+        <ul class="chips" id="suggestions"></ul>
+      </div>
+
+      <div class="section">
+        <label class="check"><input type="checkbox" id="remote-only"> Show remote internships only</label>
+      </div>
+    </aside>
+
+    <div>
+      <div class="results-head">
+        <h3>Matching internships</h3>
+        <span id="count" aria-live="polite"></span>
+      </div>
+      <ul class="cards" id="results"></ul>
+    </div>
+  </div>
+</section>
+
+<div class="pager">
+  <button id="prev" type="button">Back</button>
+  <div class="dots" aria-hidden="true"><span class="dot"></span><span class="dot"></span></div>
+  <button id="next" type="button">Next</button>
+</div>
+
+<footer class="thanks">
+  <strong>Thank you for visiting the website</strong>
+  We hope you find an internship that fits you.
+</footer>
+
+<script>
+  // ---------- 1. DATA ----------
+  // Each internship has a list of required skills. Edit or add your own.
+  const INTERNSHIPS = [
+    { title: "Machine Learning Intern", company: "Northwind Labs", location: "Berlin", remote: false,
+      about: "Train and evaluate small models on real customer data.",
+      skills: ["python", "machine learning", "pandas", "scikit-learn", "statistics"] },
+    { title: "Data Analyst Intern", company: "Brightline Retail", location: "Remote", remote: true,
+      about: "Build weekly dashboards and answer questions from sales data.",
+      skills: ["sql", "excel", "python", "data visualization"] },
+    { title: "NLP Research Intern", company: "Lumen AI", location: "Toronto", remote: false,
+      about: "Help test language models for summarizing support tickets.",
+      skills: ["python", "natural language processing", "deep learning", "pytorch"] },
+    { title: "Computer Vision Intern", company: "Orbit Robotics", location: "Remote", remote: true,
+      about: "Label images and train object detectors for warehouse robots.",
+      skills: ["python", "computer vision", "deep learning", "numpy", "opencv"] },
+    { title: "Frontend Developer Intern", company: "Pixelhouse", location: "Remote", remote: true,
+      about: "Build pages and components for a learning platform.",
+      skills: ["html", "css", "javascript", "git", "react"] },
+    { title: "Backend Developer Intern", company: "Cargo Cloud", location: "Austin", remote: false,
+      about: "Write and test API endpoints for a logistics product.",
+      skills: ["python", "sql", "git", "apis", "docker"] },
+    { title: "Data Science Intern", company: "Harbor Health", location: "Remote", remote: true,
+      about: "Explore patient-flow data and prepare features for models.",
+      skills: ["python", "pandas", "statistics", "machine learning", "sql", "data visualization"] },
+    { title: "AI Product Intern", company: "Kite Studio", location: "London", remote: false,
+      about: "Work with engineers to test AI features and write user feedback reports.",
+      skills: ["artificial intelligence", "communication", "excel", "data visualization"] },
+    { title: "MLOps Intern", company: "Stackwell", location: "Remote", remote: true,
+      about: "Automate model training and deployment pipelines.",
+      skills: ["python", "docker", "git", "machine learning", "linux"] },
+    { title: "Software Engineering Intern", company: "Arcadia Games", location: "Montreal", remote: false,
+      about: "Fix bugs and ship small features in a multiplayer game.",
+      skills: ["c++", "git", "problem solving", "data structures"] },
+    { title: "Data Engineering Intern", company: "Tidewater Energy", location: "Remote", remote: true,
+      about: "Move and clean data between databases and reporting tools.",
+      skills: ["sql", "python", "linux", "git"] },
+    { title: "Research Assistant (Deep Learning)", company: "City University Lab", location: "Boston", remote: false,
+      about: "Run experiments and help write up results for a paper.",
+      skills: ["python", "deep learning", "pytorch", "numpy", "statistics"] }
+  ];
+
+  // Short forms and alternate spellings mapped to one standard name.
+  const ALIASES = {
+    "ml": "machine learning", "ai": "artificial intelligence", "dl": "deep learning",
+    "nlp": "natural language processing", "cv": "computer vision",
+    "js": "javascript", "py": "python", "reactjs": "react", "react.js": "react",
+    "sklearn": "scikit-learn", "scikit learn": "scikit-learn", "torch": "pytorch",
+    "postgres": "sql", "postgresql": "sql", "mysql": "sql",
+    "stats": "statistics", "api": "apis", "rest": "apis", "cpp": "c++",
+    "github": "git", "ubuntu": "linux", "dsa": "data structures",
+    "visualization": "data visualization", "tableau": "data visualization", "matplotlib": "data visualization"
+  };
+
+  // ---------- 2. STATE ----------
+  let mySkills = [];       // the skills the student has added
+  let profile = null;      // { name, year, course }, filled in on the welcome slide
+  let current = 0;         // which slide is showing
+  const SLIDES = ["Welcome", "Find matches"];
+  const HASHES = ["welcome", "match"];
+
+  // ---------- 3. SLIDES ----------
+  const slideEls = [0, 1].map(i => document.getElementById("slide-" + i));
+  const tabEls = document.querySelectorAll(".tab");
+  const dotEls = document.querySelectorAll(".dot");
+  const prevBtn = document.getElementById("prev");
+  const nextBtn = document.getElementById("next");
+
+  function showSlide(index, scrollTop) {
+    current = Math.max(0, Math.min(1, index));
+    slideEls.forEach((el, i) => el.classList.toggle("active", i === current));
+    tabEls.forEach((el, i) => el.setAttribute("aria-selected", i === current ? "true" : "false"));
+    dotEls.forEach((el, i) => el.classList.toggle("on", i === current));
+    prevBtn.disabled = current === 0;
+    nextBtn.disabled = current === 1;
+    if (current > 0) prevBtn.textContent = "Back: " + SLIDES[current - 1];
+    if (current < 1) nextBtn.textContent = "Next: " + SLIDES[current + 1];
+    history.replaceState(null, "", "#" + HASHES[current]);
+    if (scrollTop !== false) window.scrollTo(0, 0);
+  }
+
+  tabEls.forEach(btn => btn.addEventListener("click", () => showSlide(Number(btn.dataset.slide))));
+  document.querySelectorAll("[data-go]").forEach(btn =>
+    btn.addEventListener("click", () => showSlide(Number(btn.dataset.go))));
+  prevBtn.addEventListener("click", () => showSlide(current - 1));
+  nextBtn.addEventListener("click", () => showSlide(current + 1));
+
+  // Arrow keys change slides (unless the person is typing in the skill box).
+  document.addEventListener("keydown", e => {
+    if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+    if (e.key === "ArrowRight") showSlide(current + 1);
+    if (e.key === "ArrowLeft") showSlide(current - 1);
+  });
+
+  // ---------- 4. MATCHING ----------
+  function normalize(text) {
+    const clean = text.trim().toLowerCase();
+    return ALIASES[clean] || clean;
+  }
+
+  // Score = share of the internship's required skills that the student has.
+  function scoreInternship(internship) {
+    const matched = internship.skills.filter(s => mySkills.includes(s));
+    const missing = internship.skills.filter(s => !mySkills.includes(s));
+    const score = Math.round((matched.length / internship.skills.length) * 100);
+    return { internship, matched, missing, score };
+  }
+
+  function makeChip(text, className) {
+    const li = document.createElement("li");
+    li.className = "chip " + className;
+    li.textContent = text;           // textContent keeps user input safe
+    return li;
+  }
+
+  // ---------- 5. DRAWING THE MATCHER ----------
+  const mySkillsEl = document.getElementById("my-skills");
+  const suggestionsEl = document.getElementById("suggestions");
+  const resultsEl = document.getElementById("results");
+  const countEl = document.getElementById("count");
+  const remoteEl = document.getElementById("remote-only");
+
+  function renderMySkills() {
+    mySkillsEl.innerHTML = "";
+    mySkills.forEach(skill => {
+      const li = makeChip(skill, "mine");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = "×";
+      btn.setAttribute("aria-label", "Remove " + skill);
+      btn.addEventListener("click", () => removeSkill(skill));
+      li.appendChild(btn);
+      mySkillsEl.appendChild(li);
+    });
+  }
+
+  function renderSuggestions() {
+    const all = [...new Set(INTERNSHIPS.flatMap(i => i.skills))].sort();
+    suggestionsEl.innerHTML = "";
+    all.filter(s => !mySkills.includes(s)).forEach(skill => {
+      const li = document.createElement("li");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "chip";
+      btn.textContent = "+ " + skill;
+      btn.addEventListener("click", () => addSkill(skill));
+      li.appendChild(btn);
+      suggestionsEl.appendChild(li);
+    });
+  }
+
+  function renderResults() {
+    resultsEl.innerHTML = "";
+
+    if (mySkills.length === 0) {
+      countEl.textContent = "";
+      resultsEl.innerHTML = '<li class="panel empty"><strong>Add your first skill</strong><br>Type one on the left, or tap a skill under Quick add.</li>';
+      return;
+    }
+
+    const ranked = INTERNSHIPS
+      .filter(i => !remoteEl.checked || i.remote)
+      .map(scoreInternship)
+      .filter(r => r.score > 0)
+      .sort((a, b) => b.score - a.score);
+
+    countEl.textContent = ranked.length + (ranked.length === 1 ? " match" : " matches");
+
+    if (ranked.length === 0) {
+      resultsEl.innerHTML = '<li class="panel empty"><strong>No matches yet</strong><br>None of these internships use the skills you added. Try another skill from Quick add.</li>';
+      return;
+    }
+
+    ranked.forEach(r => {
+      const li = document.createElement("li");
+      li.className = "card";
+
+      const ring = document.createElement("div");
+      ring.className = "ring";
+      ring.style.setProperty("--pct", r.score);
+      ring.setAttribute("role", "img");
+      ring.setAttribute("aria-label", r.score + " percent match");
+      const num = document.createElement("span");
+      num.textContent = r.score + "%";
+      ring.appendChild(num);
+
+      const body = document.createElement("div");
+      const h3 = document.createElement("h3");
+      h3.textContent = r.internship.title;
+      const who = document.createElement("div");
+      who.className = "who";
+      who.innerHTML = "<span></span><span></span>";
+      who.children[0].textContent = r.internship.company;
+      who.children[1].textContent = r.internship.location;
+      const about = document.createElement("p");
+      about.textContent = r.internship.about;
+
+      const chips = document.createElement("ul");
+      chips.className = "chips";
+      r.matched.forEach(s => chips.appendChild(makeChip("✓ " + s, "matched")));
+      r.missing.forEach(s => chips.appendChild(makeChip("learn: " + s, "missing")));
+
+      body.append(h3, who, about, chips);
+      li.append(ring, body);
+      resultsEl.appendChild(li);
+    });
+  }
+
+  function renderAll() {
+    renderMySkills();
+    renderSuggestions();
+    renderResults();
+  }
+
+  // ---------- 6. ACTIONS ----------
+  function addSkill(raw) {
+    const skill = normalize(raw);
+    if (skill && !mySkills.includes(skill)) {
+      mySkills.push(skill);
+      renderAll();
+    }
+  }
+
+  function removeSkill(skill) {
+    mySkills = mySkills.filter(s => s !== skill);
+    renderAll();
+  }
+
+  document.getElementById("skill-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const input = document.getElementById("skill-input");
+    input.value.split(",").forEach(addSkill);   // several skills at once
+    input.value = "";
+    input.focus();
+  });
+
+  remoteEl.addEventListener("change", renderResults);
+
+  // ---------- 7. STUDENT PROFILE ----------
+  function renderProfile() {
+    const title = document.getElementById("match-title");
+    const line = document.getElementById("who-line");
+    if (!profile) return;
+    title.textContent = "Matches for " + profile.name;
+    line.textContent = "";
+    const strong = document.createElement("strong");
+    strong.textContent = profile.year;
+    line.append(strong, " student of " + profile.course + ". Add your skills one by one, or separate several with commas.");
+  }
+
+  document.getElementById("profile-form").addEventListener("submit", event => {
+    event.preventDefault();
+    profile = {
+      name: document.getElementById("p-name").value.trim(),
+      year: document.getElementById("p-year").value,
+      course: document.getElementById("p-course").value.trim()
+    };
+    renderProfile();
+    showSlide(1);
+    document.getElementById("skill-input").focus();
+  });
+
+  // ---------- 8. START ----------
+  // Message shown in the browser console (press F12 to see it).
+  console.log("Thank you for visiting the website!");
+
+  renderAll();
+  const startAt = HASHES.indexOf(location.hash.replace("#", ""));
+  showSlide(startAt >= 0 ? startAt : 0, false);
+</script>
+</body>
+</html>
